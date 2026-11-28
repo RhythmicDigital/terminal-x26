@@ -38,7 +38,7 @@ const css = `<style>
 .hl{font:600 11px -apple-system,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);flex:1}
 .ct{font:600 11px -apple-system,system-ui,sans-serif;color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent);padding:2px 8px;border-radius:99px}
 .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.row:first-child{border-top:0}
-.av{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:700 12px -apple-system,system-ui,sans-serif;color:#fff;background:var(--accent);flex:none}
+.av{width:30px;height:30px;border-radius:9px;object-fit:cover;display:flex;align-items:center;justify-content:center;font:700 12px -apple-system,system-ui,sans-serif;color:#fff;background:var(--accent);flex:none}
 .tx{flex:1;min-width:0}.t{font:600 14px -apple-system,system-ui,sans-serif;color:var(--ink-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .s{font:12px -apple-system,system-ui,sans-serif;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
@@ -57,6 +57,8 @@ const css = `<style>
 .nav{margin-bottom:-2px}.bk{font:600 12px -apple-system,system-ui,sans-serif;color:var(--accent);background:none;border:0;padding:2px 0;cursor:pointer}
 .gal{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none}.gal img{-webkit-user-drag:none;user-select:none;pointer-events:none}.gb{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font:600 18px -apple-system,system-ui,sans-serif;cursor:pointer}
 .gp{left:8px}.gn{right:8px}.gc{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font:600 11px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:2px 9px;border-radius:99px}
+.kvs{display:flex;flex-direction:column;gap:2px}.kvr{display:flex;justify-content:space-between;gap:10px;font:12.5px -apple-system,system-ui,sans-serif;padding:3px 0;border-top:1px solid var(--line)}
+.kvr span{color:var(--ink-3)}.kvr b{color:var(--ink-1);font-weight:590;text-align:right}a.lk{text-decoration:none;display:inline-block}
 .c.busy{opacity:.55;pointer-events:none}.msg{font:12px -apple-system,system-ui,sans-serif;color:var(--ink-3)}
 </style>`;
 
@@ -90,6 +92,7 @@ function step(d){if(!gal||busy||gal.ids.length<2)return;load((gal.i+d+gal.ids.le
 document.addEventListener('click',function(e){var el=e.target;
  for(;el&&el!==document.body;el=el.parentNode){if(!el.hasAttribute)continue;
   if(el.hasAttribute('data-back')){e.preventDefault();var p=stack.pop();if(p){root.innerHTML=p.html;gal=p.gal}return}
+  if(el.hasAttribute('data-local')){e.preventDefault();var tp=el.querySelector('template.dt');if(tp){stack.push({html:root.innerHTML,gal:gal});gal=null;root.innerHTML=bar()+tp.innerHTML}return}
   if(el.hasAttribute('data-gnav')){e.preventDefault();step(+el.getAttribute('data-gnav'));return}
   if(el.hasAttribute('data-gallery')){e.preventDefault();if(!can()){note('Ask VoiceOS to open this');return}
    var g=JSON.parse(el.getAttribute('data-gallery'));stack.push({html:root.innerHTML,gal:gal});gal={tool:g.tool,arg:g.arg,ids:g.ids,i:0};
@@ -102,6 +105,29 @@ var wl=0;document.addEventListener('wheel',function(e){if(!gal||Math.abs(e.delta
 document.addEventListener('keydown',function(e){if(gal&&e.key==='ArrowRight')step(1);if(gal&&e.key==='ArrowLeft')step(-1)});
 }catch(e){}})();<\/script>`;
 const attr = (v) => esc(JSON.stringify(v));
+
+// Flattens a record to readable label/value pairs for an in-card detail view (no extra tool call needed).
+function facts(row, skip) {
+  const out = [];
+  const walk = (obj, prefix, depth) => {
+    for (const [k, v] of Object.entries(obj || {})) {
+      if (out.length >= 8 || skip.has(k) || /^(id|.*Id|imageId)$/.test(k)) continue;
+      const key = prefix ? `${prefix} ${label(k).toLowerCase()}` : label(k);
+      if (v && typeof v === "object" && !Array.isArray(v) && depth < 1) walk(v, label(k), depth + 1);
+      else if (typeof v === "string" && /^https?:\/\//.test(v)) continue;
+      else if (v != null && typeof v !== "object" && String(v).length) out.push([key, /time|date|At$/i.test(k) && Date.parse(v) ? new Date(v).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : /Seconds$/.test(k) && typeof v === "number" ? `${Math.floor(v / 3600)}h ${Math.round((v % 3600) / 60)}m` : show(v)]);
+    }
+  };
+  walk(row, "", 0);
+  return out;
+}
+const firstUrl = (row) => Object.values(row || {}).find((v) => typeof v === "string" && /^https:\/\//.test(v));
+function localDetail(row, t, siteName) {
+  const kv = facts(row, new Set()).map(([k, v]) => `<div class="kvr"><span>${esc(clip(k, 28))}</span><b>${esc(clip(v, 34))}</b></div>`).join("");
+  const url = firstUrl(row);
+  return `<div class="hero">${esc(clip(t, 44))}</div><div class="kvs">${kv}</div>`
+    + (url ? `<div class="lks"><a class="lk" href="${esc(url)}">Open in ${esc(siteName || "app")} ›</a></div>` : "");
+}
 
 const initials = (s) => (String(s).match(/\b\w/g) || ["•"]).slice(0, 2).join("").toUpperCase();
 const label = (k) => String(k).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
@@ -134,11 +160,15 @@ function body(spec, data, image) {
     const html = shown.map((r) => {
       const t = show(pick(r, b.title)) || show(r);
       const badge = show(pick(r, b.badge)); const time = relTime(pick(r, b.time));
+      const local = !spec.rowLink && r && typeof r === "object" && facts(r, new Set()).length >= 3;
       const link = spec.rowLink && r && r[spec.rowLink.from] != null
-        ? ` data-tool="${esc(spec.rowLink.tool)}" data-args="${attr({ [spec.rowLink.arg]: r[spec.rowLink.from] })}"` : "";
-      return `<div class="row${link ? " tap" : ""}"${link}><div class="av">${esc(initials(t))}</div><div class="tx"><div class="t">${esc(clip(t, 48))}</div>`
+        ? ` data-tool="${esc(spec.rowLink.tool)}" data-args="${attr({ [spec.rowLink.arg]: r[spec.rowLink.from] })}"`
+        : local ? ` data-local` : "";
+      const avatar = /^[\d$€£¥]/.test(t) && spec.logo ? `<img class="av" src="${spec.logo}" alt="">` : `<div class="av">${esc(initials(t))}</div>`;
+      return `<div class="row${link ? " tap" : ""}"${link}>${avatar}<div class="tx"><div class="t">${esc(clip(t, 48))}</div>`
         + `${b.subtitle ? `<div class="s">${esc(clip(show(pick(r, b.subtitle)), 56))}</div>` : ""}</div>`
-        + `<div class="rt">${badge ? `<span class="bd ${tone(badge)}">${esc(clip(badge, 18))}</span>` : ""}${time ? `<span class="tm">${esc(time)}</span>` : ""}</div>${link ? `<span class="cv">›</span>` : ""}</div>`;
+        + `<div class="rt">${badge ? `<span class="bd ${tone(badge)}">${esc(clip(badge, 18))}</span>` : ""}${time ? `<span class="tm">${esc(time)}</span>` : ""}</div>${link ? `<span class="cv">›</span>` : ""}`
+        + `${local ? `<template class="dt">${localDetail(r, t, spec.siteName)}</template>` : ""}</div>`;
     }).join("");
     return { html: `<div>${html}</div>`, h: shown.length * 47, count: rows.length };
   }
@@ -181,6 +211,7 @@ function body(spec, data, image) {
 // Returns a VoiceOS `widget` glance block, or null if the spec can't be rendered (caller falls back).
 export function renderCard(spec, data, brand, image = null) {
   if (!spec || !LAYOUTS.includes(spec.layout)) return null;
+  spec = { ...spec, siteName: clip(brand?.siteName || "", 20), logo: brand?.logoDataUri || null };
   const main = body(spec, data, image);
   const head = header(spec, brand, spec.layout === "board" ? main.count : null);
   let html = shell.replace("{{BODY}}", `${css}<div class="k-cwrap"><div class="c">${head.html}${main.html}</div></div><div class="k-rim" aria-hidden="true"></div>${RUNTIME}`);

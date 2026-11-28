@@ -8,7 +8,7 @@ import { LAYOUTS } from "./render.mjs";
 
 // Keys and types only, so no customer values ever leave the machine.
 export function shape(value, depth = 0) {
-  if (depth > 3) return typeof value;
+  if (depth > 5) return typeof value;
   if (Array.isArray(value)) return value.length ? [shape(value[0], depth + 1)] : [];
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).slice(0, 25).map(([k, v]) => [k, shape(v, depth + 1)]));
   return value === null ? "null" : typeof value;
@@ -89,7 +89,7 @@ export async function designCards(profile) {
 }
 
 // Samples read tools once (chaining ids from earlier results into tools that need them) to learn result shapes.
-export async function sampleServer(client, tools, { isAction, resultData, timeoutMs = 6000 }) {
+export async function sampleServer(client, tools, { isAction, resultData, timeoutMs = 6000, examples = {} }) {
   const timed = (p) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), timeoutMs))]);
   const known = {};
   const noteIds = (data) => {
@@ -99,6 +99,7 @@ export async function sampleServer(client, tools, { isAction, resultData, timeou
     for (const [k, v] of Object.entries(row || {})) if (Array.isArray(v) && v[0]?.id != null) known[k] = v[0].id;
   };
   const argsFor = (tool) => {
+    if (examples[tool.name]) return examples[tool.name];
     const args = {};
     for (const key of tool.inputSchema?.required || []) {
       const plural = `${key.replace(/Id$/, "")}s`;
@@ -115,13 +116,14 @@ export async function sampleServer(client, tools, { isAction, resultData, timeou
     if (!args) continue;
     try {
       const result = await timed(client.callTool({ name: tool.name, arguments: args }));
+      if (result.isError) continue;
       const img = (result.content || []).find((c) => c.type === "image" && c.data);
       raw[tool.name] = { data: resultData(result), image: img ? `data:${img.mimeType || "image/jpeg"};base64,${img.data}` : null };
       noteIds(raw[tool.name].data);
     } catch { /* unknown shape */ }
   }
   const profile = { tools: tools.filter((t) => !isAction(t)).map((t) => ({ name: t.name, purpose: (t.description || "").slice(0, 200),
-    result: t.outputSchema?.properties ? shape(t.outputSchema.properties) : raw[t.name] ? shape(raw[t.name].data) : null,
+    result: raw[t.name] ? shape(raw[t.name].data) : t.outputSchema?.properties ? shape(t.outputSchema.properties) : null,
     returnsImage: Boolean(raw[t.name]?.image) })) };
   return { profile, raw };
 }

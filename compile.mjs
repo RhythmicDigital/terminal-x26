@@ -15,6 +15,12 @@ const argv = process.argv.slice(2);
 const noDesign = argv.includes("--no-design") && argv.splice(argv.indexOf("--no-design"), 1);
 const siteAt = argv.indexOf("--site");
 const siteArg = siteAt >= 0 ? argv.splice(siteAt, 2)[1] : null;
+// --sample 'tool={"arg":"value"}' gives a search tool example inputs so its result shape can be learned.
+const examples = {};
+for (let i = argv.indexOf("--sample"); i >= 0; i = argv.indexOf("--sample")) {
+  const [tool, ...json] = argv.splice(i, 2)[1].split("=");
+  examples[tool] = JSON.parse(json.join("="));
+}
 const [outArg, flag, ...rest] = argv;
 const outDir = resolve(outArg);
 const upstream = flag === "--url" ? { url: rest[0], tokenEnv: rest[1] } : { command: rest[0], args: rest.slice(1) };
@@ -37,7 +43,7 @@ console.log(`(a) tools/list OK: ${tools.length} tools`);
 
 const report = [];
 const manifestTools = [];
-const { profile: sampled, raw } = await sampleServer(client, tools, { isAction, resultData });
+const { profile: sampled, raw } = await sampleServer(client, tools, { isAction, resultData, examples, timeoutMs: 20000 });
 for (const tool of tools) {
   const fields = formSpec(tool.inputSchema);
   const action = isAction(tool);
