@@ -38,3 +38,16 @@ node confirm-card.mjs "<VoiceOS custom-mcps folder>/<integration>/voiceos.integr
 ```
 
 The card is generated from the tool's input schema and uses the VoiceOS widget kit (`kit-shell.html`). Say "Get details for Brighthammer job <real job id>" to see it.
+
+## App-styled cards (brand + AI design pass)
+
+`compile.mjs` and the Compiler UI now:
+
+1. **Read the app's brand** from its own website (`brand.mjs`): theme color and logo. Use `--site https://example.com` to override.
+2. **Sample read tools** once, chaining ids (`list_jobs` → `get_job` → `get_photo`), and keep only result **shapes**. No values leave the machine.
+3. **Run one AI design pass** (`design.mjs`, through the local `claude -p` CLI) that picks a layout per tool: `board`, `detail`, `media`, `alert`, `metrics` or `text`, plus field bindings. The AI never writes HTML; bindings are validated against the real shape.
+4. **Render deterministically** (`render.mjs`) with the VoiceOS widget kit, the brand accent and logo. Images from tools (e.g. `get_photo`) are embedded.
+
+Pass `--no-design` to skip the AI step; cards fall back to the rule-based mapper. `node preview-design.mjs out/<name>` renders the designed cards with fictional data.
+
+Timing: protocol compile stays under a second; the design pass takes about 30 s, once per server.

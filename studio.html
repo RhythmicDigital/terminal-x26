@@ -26,10 +26,12 @@ h2{font-size:15px;color:#a1a1aa;font-weight:600;margin:26px 0 12px;text-transfor
 .gen{display:flex;gap:14px;align-items:center;margin-top:26px}.out{font:12.5px ui-monospace,Menlo,monospace;color:#a7f3d0;white-space:pre-wrap}
 .err{color:#fca5a5;margin-top:12px}.hidden{display:none}
 .vs{margin-top:10px;color:#a1a1aa;font-size:13px}
+.brandrow{display:flex;align-items:center;gap:10px;margin-top:14px;color:#d4d4d8;font-size:13px}.brandrow img{width:28px;height:28px;border-radius:8px}
+.sw{width:28px;height:28px;border-radius:8px;display:inline-block;border:1px solid rgba(255,255,255,.15)}.hidden{display:none!important}
 </style></head><body><div class="wrap">
 <div class="brand">Terminal X26 · VoiceOS</div>
 <h1>MCP → VoiceOS Compiler</h1>
-<p class="lead">Paste any MCP server. We read its real tools and compile a VoiceOS integration with native cards — no agent, no guessing.</p>
+<p class="lead">Paste any MCP server. We read its real tools, pick up the app's own brand, and run one AI design pass so every card looks like that app — then compile a VoiceOS integration. No guessing at the API.</p>
 
 <div class="box">
   <div class="row">
@@ -41,7 +43,7 @@ h2{font-size:15px;color:#a1a1aa;font-weight:600;margin:26px 0 12px;text-transfor
   <div class="steps">
     <div class="step" id="s1"><b>1 · Connect</b>MCP handshake + auth</div>
     <div class="step" id="s2"><b>2 · Read tools</b>tools/list, real schemas</div>
-    <div class="step" id="s3"><b>3 · Compile cards</b>schema → native UI</div>
+    <div class="step" id="s3"><b>3 · Brand + AI design</b>site colors, logo, layouts</div>
     <div class="step" id="s4"><b>4 · Emit integration</b>manifest + proxy</div>
   </div>
   <div class="err hidden" id="err"></div>
@@ -52,8 +54,9 @@ h2{font-size:15px;color:#a1a1aa;font-weight:600;margin:26px 0 12px;text-transfor
     <div class="box stat"><div class="v good" id="time">–</div><div class="l">total compile time</div></div>
     <div class="box stat"><div class="v" id="count">–</div><div class="l">real tools found</div></div>
     <div class="box stat"><div class="v" id="cards">–</div><div class="l">cards generated</div></div>
-    <div class="box stat"><div class="v">0</div><div class="l">LLM calls</div></div>
+    <div class="box stat"><div class="v" id="design">–</div><div class="l">AI design pass (once per server)</div></div>
   </div>
+  <div class="brandrow hidden" id="brandrow"><img id="blogo" alt=""><span class="sw" id="bsw"></span><span id="btxt"></span></div>
   <div class="vs">VoiceOS Studio (agent) on the same server: 10+ minutes, 3 guessed tools, 2 wrong.</div>
   <h2>Tools &amp; generated cards</h2>
   <div class="tools" id="tools"></div>
@@ -76,9 +79,12 @@ $("go").onclick = async () => {
   try {
     const data = await post("/api/inspect", { url: $("url").value.trim(), key: $("key").value.trim(), demo: $("demo").checked });
     step(1, "done"); step(2, "on"); await sleep(250); step(2, "done"); step(3, "on"); await sleep(250); step(3, "done");
-    $("time").textContent = (data.totalMs / 1000).toFixed(2) + " s";
+    $("time").textContent = (data.compileMs / 1000).toFixed(2) + " s";
     $("count").textContent = data.tools.length;
     $("cards").textContent = data.tools.filter((t) => t.html).length;
+    $("design").textContent = data.designed ? (data.designMs / 1000).toFixed(0) + " s" : "off";
+    if (data.brand) { $("brandrow").classList.remove("hidden"); $("bsw").style.background = data.brand.accent; $("blogo").src = data.brand.logo || ""; $("blogo").style.display = data.brand.logo ? "" : "none";
+      $("btxt").textContent = `Brand from ${new URL(data.brand.site || "https://x").hostname}: ${data.brand.accent} · ${data.designed} cards designed for this app`; }
     const box = $("tools"); box.replaceChildren();
     for (const t of data.tools) {
       const c = el("div", "box tool");
@@ -89,7 +95,7 @@ $("go").onclick = async () => {
       c.append(chips);
       if (t.html) {
         c.append(el("div", "surface", t.surface === "result" ? `Result card · ${t.card}` : t.surface === "confirmation" ? "Confirmation card" : "Input card"));
-        const f = el("iframe", "notch"); f.setAttribute("sandbox", ""); f.srcdoc = t.html; f.style.height = t.height + "px"; c.append(f);
+        const f = el("iframe", "notch"); f.setAttribute("sandbox", "allow-scripts"); f.srcdoc = t.html; f.style.height = t.height + "px"; c.append(f);
       }
       box.append(c);
     }

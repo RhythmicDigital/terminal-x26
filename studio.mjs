@@ -7,6 +7,13 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { formSpec, cardFor, resultData, isAction, widgetFor } from "./mapper.mjs";
+import { readBrand, rootSite } from "./brand.mjs";
+import { designCards, sampleServer } from "./design.mjs";
+import { renderCard } from "./render.mjs";
+
+// One AI design pass per server; later compiles of the same server reuse it.
+const designCache = new Map();
+const PLACEHOLDER = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#2b3a55"/><stop offset="1" stop-color="#7a8aa6"/></linearGradient></defs><rect width="640" height="400" fill="url(#g)"/><text x="320" y="210" font-family="-apple-system,sans-serif" font-size="28" fill="#fff" text-anchor="middle">Sample site photo</text></svg>').toString("base64")}`;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORT = 4777;
@@ -66,8 +73,29 @@ async function inspect({ url, key, demo }) {
       height: Math.min(420, 70 + fields.length * 54), surface: action ? "confirmation" : "input" });
     out.push(entry);
   }
+  const compileMs = Math.round(performance.now() - started);
+  const { profile, raw } = await sampleServer(client, tools, { isAction, resultData });
   await client.close();
-  return { tools: out, connectMs: Math.round(listed - started), totalMs: Math.round(performance.now() - started), llmCalls: 0 };
+  const designStart = performance.now();
+  let cached = designCache.get(url);
+  if (!cached) {
+    const brand = await readBrand(rootSite(url));
+    let design = {};
+    try { design = await designCards({ app: new URL(url).hostname, ...profile }); } catch { /* fall back to rule-based cards */ }
+    cached = { brand, design, ms: Math.round(performance.now() - designStart) };
+    designCache.set(url, cached);
+  }
+  const { brand, design } = cached;
+  for (const entry of out) {
+    const spec = design[entry.name]; const sample = raw[entry.name];
+    if (!spec || !sample) continue;
+    const data = demo ? anonymize(sample.data) : sample.data;
+    const card = renderCard(spec, data, brand, sample.image ? (demo ? PLACEHOLDER : sample.image) : null);
+    if (card) Object.assign(entry, { card: `${spec.layout} · ${spec.label}`, html: card.html, height: card.height, surface: "result", designed: true });
+  }
+  return { tools: out, connectMs: Math.round(listed - started), compileMs, totalMs: compileMs,
+    designMs: cached.ms, designCached: designCache.get(url) === cached && cached.ms > 0 && performance.now() - designStart < 50,
+    designed: out.filter((t) => t.designed).length, brand: { accent: brand.accent, logo: brand.logoDataUri, site: brand.site } };
 }
 
 function generate({ url, key, slug }) {

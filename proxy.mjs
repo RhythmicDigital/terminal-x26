@@ -7,10 +7,14 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { readFileSync } from "node:fs";
 import { cardFor, resultData, widgetFor } from "./mapper.mjs";
+import { renderCard } from "./render.mjs";
 
 const dir = new URL(".", import.meta.url);
 const upstream = JSON.parse(readFileSync(new URL("upstream.json", dir)));
 const manifest = JSON.parse(readFileSync(new URL("voiceos.integration.json", dir)));
+const optional = (file, fallback) => { try { return JSON.parse(readFileSync(new URL(file, dir))); } catch { return fallback; } };
+const design = optional("design.json", {});
+const brand = optional("brand.json", null);
 
 const client = new Client({ name: "mcp-compiler-proxy", version: "0.1.0" });
 await client.connect(upstream.url
@@ -26,10 +30,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const local = manifest.tools.find((t) => t.name === request.params.name);
   const result = await client.callTool({ name: upstream.nameMap[request.params.name] || request.params.name,
     arguments: request.params.arguments || {} });
+  const upstreamName = upstream.nameMap[request.params.name] || request.params.name;
   const data = resultData(result);
-  const card = cardFor(local?.title || request.params.name, data);
+  const img = (result.content || []).find((c) => c.type === "image" && c.data);
+  const image = img ? `data:${img.mimeType || "image/jpeg"};base64,${img.data}` : null;
+  const block = renderCard(design[upstreamName], data, brand, image) || widgetFor(cardFor(local?.title || request.params.name, data));
+  const payload = Array.isArray(data) ? { items: data } : typeof data === "object" && data ? data : { result: data };
   return {
-    content: [{ type: "text", text: JSON.stringify({ ...(Array.isArray(data) ? { items: data } : typeof data === "object" && data ? data : { result: data }), _voiceos_glance: { blocks: [widgetFor(card)] } }) }],
+    content: [{ type: "text", text: JSON.stringify({ ...payload, _voiceos_glance: { blocks: [block] } }) }, ...(img ? [img] : [])],
     isError: result.isError || false,
   };
 });
