@@ -1,0 +1,18 @@
+# MCP → VoiceOS compiler (Terminal X26)
+
+Turns any MCP server into an installable VoiceOS integration in seconds — deterministically, no agent guessing.
+
+1. Connects to the server (stdio or Streamable HTTP) and reads `tools/list`.
+2. Maps each tool's `inputSchema` to a VoiceOS confirmation card, and a sample result to a result card (list / key-value / stats).
+3. Writes an integration folder: `voiceos.integration.json` + a proxy MCP server that adds `_voiceos_glance` cards to every result.
+
+```bash
+npm install
+node compile.mjs out/everything-demo -- node node_modules/@modelcontextprotocol/server-everything/dist/index.js stdio
+# Remote server with a bearer token read from .env.local (never committed):
+node compile.mjs out/myapp --url https://example.com/api/mcp MYAPP_API_KEY
+node e2e.mjs out/everything-demo   # manifest rule check + calls through the proxy
+```
+
+Install the generated folder in VoiceOS as a custom integration (stdio: `/bin/zsh run.sh`, cwd = the folder).
+VoiceOS replaces `run.sh` with its standard launcher, which starts `server.ts`; the compiler emits that entry point.

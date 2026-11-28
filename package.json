@@ -1,0 +1,4 @@
+{ "name": "mcp-voiceos-compiler", "private": true, "type": "module",
+  "description": "Compile any MCP server into a VoiceOS integration with native cards in seconds.",
+  "dependencies": { "@modelcontextprotocol/sdk": "^1.28.0" },
+  "devDependencies": { "@modelcontextprotocol/server-everything": "latest" } }
