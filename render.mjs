@@ -75,7 +75,7 @@ function view(res){var html=findHtml(res&&res.result,0);if(!html)return null;var
 function bar(){return '<div class="nav"><button class="bk" data-back>\u2039 Back</button></div>'}
 function call(name,args){if(busy)return Promise.resolve(null);if(!can()){note('Ask VoiceOS to open this');return Promise.resolve(null)}
  busy=true;root.classList.add('busy');var done=function(){busy=false;root.classList.remove('busy')};
- return window.voiceos.invokeTool(name,args).then(function(r){done();
+ var a2={};for(var k in args)a2[k]=args[k];a2.__view=1;return window.voiceos.invokeTool(name,a2).then(function(r){done();
   if(!r||r.status!=='completed'){note(r&&r.status==='cancelled'?'Cancelled':(r&&r.error)||'Could not load');return null}
   if(r.resultOmitted){note('Too large to show here');return null}
   var v=view(r);if(!v)note('Could not read the result');return v},function(){done();note('Could not load');return null})}

@@ -47,13 +47,19 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 }));
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const local = manifest.tools.find((t) => t.name === request.params.name);
+  // Calls from a card (marked __view) only need the next card. VoiceOS strips _voiceos_glance from results
+  // it hands to widgets, so the card HTML goes in its own field and the bulky data stays out.
+  const args = { ...(request.params.arguments || {}) };
+  const fromCard = Boolean(args.__view);
+  delete args.__view;
   const result = await client.callTool({ name: upstream.nameMap[request.params.name] || request.params.name,
-    arguments: request.params.arguments || {} });
+    arguments: args });
   const upstreamName = upstream.nameMap[request.params.name] || request.params.name;
   const data = resultData(result);
   const img = (result.content || []).find((c) => c.type === "image" && c.data);
   const image = img ? `data:${img.mimeType || "image/jpeg"};base64,${img.data}` : null;
   const block = renderCard(design[upstreamName], data, brand, image) || widgetFor(cardFor(local?.title || request.params.name, data));
+  if (fromCard) return { content: [{ type: "text", text: JSON.stringify({ view_html: block.html }) }], isError: result.isError || false };
   const payload = compact(Array.isArray(data) ? { items: data } : typeof data === "object" && data ? data : { result: data });
   return {
     // The image already lives inside the card; sending it twice would push widget results past VoiceOS's 131k cap.
