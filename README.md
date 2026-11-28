@@ -27,3 +27,14 @@ node studio.mjs   # then open http://localhost:4777
 ```
 
 Paste an MCP server URL, add its key if needed, and click Compile. Demo mode replaces customer data with fictional values, so the screen is safe to record.
+
+## Cards inside VoiceOS
+
+- **Result cards:** the compiled proxy attaches them to every result. A list result shows a `LIST_JOBS`-style card in the notch.
+- **Confirmation cards:** run once after compiling, then fully quit and reopen VoiceOS:
+
+```bash
+node confirm-card.mjs "<VoiceOS custom-mcps folder>/<integration>/voiceos.integration.json" get_job
+```
+
+The card is generated from the tool's input schema and uses the VoiceOS widget kit (`kit-shell.html`). Say "Get details for Brighthammer job <real job id>" to see it.

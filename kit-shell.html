@@ -1,0 +1,217 @@
+<!doctype html><html data-k-accent="" style="--accent:#5b7cfa;--accent-light:#3d5bd9"><head><meta charset="utf-8"><style>*{box-sizing:border-box;margin:0;padding:0;scrollbar-width:none}
+/* No scrollbar chrome, EVER — on the document or on anything an author makes
+   scrollable inside it. A card is glanced at on black glass; a scrollbar is
+   desktop-browser furniture that instantly breaks that. This is the same
+   rule the notch window applies to itself, mirrored here because the host's
+   CSS cannot reach into the sandbox. Content stays scrollable (wheel,
+   trackpad, drag) — only the bar is gone. */
+::-webkit-scrollbar{display:none}
+:root{--ink-1:rgba(255,255,255,.95);--ink-2:rgba(255,255,255,.72);--ink-3:rgba(255,255,255,.5);--ink-4:rgba(255,255,255,.42);--line:rgba(255,255,255,.08);--fill-1:rgba(255,255,255,.06);--fill-2:rgba(255,255,255,.1);--track:rgba(255,255,255,.12);--good:#30d158;--bad:#ff453a;--accent:#3987e5;--k-radius:26px;color-scheme:dark}
+html[data-k-theme=light]{--ink-1:rgba(0,0,0,.92);--ink-2:rgba(0,0,0,.66);--ink-3:rgba(0,0,0,.46);--ink-4:rgba(0,0,0,.38);--line:rgba(0,0,0,.09);--fill-1:rgba(0,0,0,.04);--fill-2:rgba(0,0,0,.07);--track:rgba(0,0,0,.1);color-scheme:light;--accent:var(--accent-light,#2563c9)}
+/* A body background PROPAGATES to the frame canvas — a transparent root does
+   not stop that; per spec the canvas takes body's background when the root
+   has none. So an author's `body{background:#111}` fills the whole frame,
+   square and full-height, which is the right outcome: every host clips the
+   frame at the card arc, so the fill meets the corner exactly. The one trap
+   is repeat — the canvas tiles a gradient sized to a short body, so any
+   gradient put on body must say no-repeat (the kit's accent wash does). */
+body{font:13.5px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;color:var(--ink-1);background:transparent;border-radius:var(--k-radius);-webkit-font-smoothing:antialiased}
+.k-wrap{padding:13px 15px 14px;display:flex;flex-direction:column;gap:10px;border-radius:var(--k-radius)}
+.k-wrap.k-confirm{padding-bottom:52px}
+.k-num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.k-hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.k-hd-l{display:flex;align-items:center;gap:7px;min-width:0}
+.k-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.k-mk{display:flex;align-items:center;flex:none}
+.k-mk:empty{display:none}
+.k-mk-i{width:15px;height:15px;border-radius:4px;object-fit:contain;display:block}
+.k-hd-t{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-hd-tr{font-size:11px;color:var(--ink-4);white-space:nowrap;flex:none}
+.k-hd-sub{font-size:14.5px;font-weight:590;letter-spacing:-.01em;margin-top:-4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-list{display:flex;flex-direction:column}
+.k-rw{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit;min-width:0}
+.k-rw:first-child{border-top:0;padding-top:1px}
+a.k-rw{cursor:pointer}
+a.k-rw:hover .k-rw-t{color:var(--accent)}
+.k-rw-img{width:32px;height:32px;border-radius:6px;object-fit:cover;flex:none;background:var(--fill-1)}
+.k-rw-m{min-width:0;flex:1}
+.k-rw-t{font-size:14px;font-weight:590;letter-spacing:-.01em;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-rw-sub{font-size:11.5px;color:var(--ink-3);line-height:1.35;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-rw-tr{text-align:right;flex:none;display:flex;flex-direction:column;align-items:flex-end}
+.k-rw-tr .k-num{font-size:12px;color:var(--ink-2)}
+.k-rw-trs{font-size:10px;color:var(--ink-4);line-height:1.2}
+.k-more{font-size:11px;color:var(--ink-4);padding-top:7px;border-top:1px solid var(--line)}
+.k-chip{font-size:10.5px;font-weight:600;letter-spacing:.02em;padding:2px 7px;border-radius:999px;background:var(--fill-1);white-space:nowrap;flex:none}
+.k-bdg{display:flex;gap:6px;flex-wrap:wrap}
+.k-sts{display:flex;gap:18px}
+.k-sts.k-ruled{padding-top:9px;border-top:1px solid var(--line)}
+.k-st{min-width:0}
+.k-st-v{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.k-st-d{font-size:11px;font-weight:500;color:var(--ink-3);margin-left:5px;letter-spacing:0}
+.k-st-l{font-size:11px;color:var(--ink-3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-kvs{display:flex;flex-direction:column;gap:0}
+.k-kv{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:3px 0}
+.k-kv-l{font-size:12.5px;color:var(--ink-3);white-space:nowrap}
+.k-kv-v{font-size:12.5px;color:var(--ink-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.k-bars{display:flex;align-items:flex-end;gap:6px;height:72px}
+.k-bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.k-bar-c{width:100%;height:56px;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.k-bar-f{width:100%;background:var(--fill-2);border-radius:4px 4px 2px 2px}
+.k-bar-f.k-on{background:var(--accent)}
+.k-bar-v{position:absolute;top:-2px;font-size:10px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.k-bar-l{font-size:10px;color:var(--ink-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.k-spk{width:100%;height:32px;display:block;overflow:visible}
+.k-spk-x{display:flex;justify-content:space-between;font-size:10px;color:var(--ink-4);margin-top:4px;font-variant-numeric:tabular-nums}
+.k-cap{font-size:10px;color:var(--ink-4);margin-top:4px}
+.k-mt-h{display:flex;justify-content:space-between;gap:12px;font-size:11.5px;color:var(--ink-3);margin-bottom:6px}
+.k-mt{height:5px;border-radius:5px;background:var(--track);overflow:hidden}
+.k-mt-f{height:100%;border-radius:5px}
+.k-hero{display:flex;align-items:center;gap:12px;min-width:0}
+.k-hero-img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;background:var(--fill-1)}
+.k-hero-m{min-width:0}
+.k-hero-e{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-4)}
+.k-hero-t{font-size:17px;font-weight:640;letter-spacing:-.02em;line-height:1.2;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-hero-s{font-size:12.5px;color:var(--ink-3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-note{font-size:12.5px;line-height:1.4;color:var(--ink-2);overflow-wrap:anywhere;word-break:break-word}
+.k-div{height:1px;background:var(--line);margin:4px 0}
+.k-empty{text-align:center;padding:8px 0}
+.k-empty-t{font-size:13px;color:var(--ink-3)}
+.k-empty-h{font-size:11.5px;color:var(--ink-4);margin-top:3px}
+.k-fld{display:block}
+.k-fld-l{display:block;font-size:11px;color:var(--ink-3);margin-bottom:5px}
+.k-in{width:100%;font:13px/1.4 inherit;color:var(--ink-1);background:var(--fill-1);border:1px solid var(--line);border-radius:7px;padding:7px 9px;outline:none;resize:none}
+.k-in:focus{border-color:var(--accent)}
+/* Custom-card shell (renderCustom): no padding, no gap, no layout opinion —
+   the author owns the surface edge to edge. Only the confirm reserve, the
+   floated mark, and the corner are the kit's.
+
+   The corner is the kit's because it is not the author's to choose: the host
+   cuts the card at --k-radius whatever this document says, so a surface drawn
+   at any other radius shows a second edge inside the real one. Carrying it
+   here means a card that paints a background or border on this element lands
+   on the host's arc for free; a card that paints its own root still has
+   var(--k-radius) to name. */
+.k-cwrap{position:relative;border-radius:var(--k-radius)}
+.k-cwrap.k-confirm{padding-bottom:52px}
+.k-mkbar{position:absolute;top:11px;left:13px;z-index:9;display:flex}
+/* ---- Surface finish (default-on) ----------------------------------------
+   The liquid-glass rim: a 1px hairline with a brighter top edge, drawn as an
+   INSET shadow on a fixed overlay so it (a) hugs the visible frame whatever
+   height the content settles at, and (b) shares border-radius:var(--k-radius)
+   with the host's clip — same arc, drawn inward, so it can neither gap nor
+   get shaved by the cutout. This is the same rim recipe the notch's own
+   chrome uses. */
+.k-rim{position:fixed;inset:0;pointer-events:none;z-index:40;border-radius:var(--k-radius);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 0 0 1px rgba(255,255,255,.07)}
+html[data-k-theme=light] .k-rim{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(0,0,0,.1)}
+/* Brand presence (only when the integration declared an accent):
+   a soft wash of the brand colour bleeding out of the top-left corner —
+   colour the SURFACE, never the mark. The mark stays the bare glyph: a tile
+   painted under the logo is chrome the icon didn't ask for, and it reads as
+   the harness inventing a colour (see WIDGET_MARK_FLATTEN_HTML in ../ui.ts,
+   which strips exactly that tile out of documents generated while the kit
+   still drew one). color-mix degrades to no wash on engines without it. */
+html[data-k-accent] body{background:radial-gradient(150% 120% at 0% 0%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 44%) no-repeat}
+html[data-k-theme=light][data-k-accent] body{background:radial-gradient(150% 120% at 0% 0%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 44%) no-repeat}
+/* The entrance is OPT-IN, never opt-out. Declaring `animation: … both` from
+   opacity:0 and cancelling it under prefers-reduced-motion:reduce means any
+   environment that doesn't actually run animations — a headless renderer, a
+   paused compositor, a screenshotter — paints an invisible card and never
+   recovers. Gating on no-preference makes the un-animated state the readable
+   one, so the worst case is a card that simply appears. */
+@media(prefers-reduced-motion:no-preference){
+.k-wrap>*{animation:k-in .34s cubic-bezier(.22,.61,.36,1) both}
+.k-wrap>*:nth-child(2){animation-delay:.04s}
+.k-wrap>*:nth-child(3){animation-delay:.08s}
+.k-wrap>*:nth-child(n+4){animation-delay:.12s}
+}
+@keyframes k-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.wa-o{font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;padding:12px 14px;background:#111b21;color:#e9edef;box-sizing:border-box}html[data-k-theme=light] .wa-o{background:#f0f2f5;color:#111b21}.wa-o-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-left:22px}.wa-o-t{font-size:12.5px;font-weight:600;color:var(--ink-1)}.wa-o-st{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:#25d366;font-weight:500}.wa-o-dot{width:6px;height:6px;border-radius:50%;background:#25d366}.wa-o-card{display:flex;align-items:center;gap:12px;background:#202c33;padding:10px 12px;border-radius:12px;margin-bottom:12px}html[data-k-theme=light] .wa-o-card{background:#fff;border:1px solid rgba(0,0,0,.08)}.wa-o-av{width:40px;height:40px;border-radius:50%;background:#00a884;color:#fff;font-size:15px;font-weight:600;display:grid;place-items:center;flex:none}.wa-o-fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.wa-o-name{background:transparent;border:0;outline:none;font-size:14px;font-weight:600;color:#e9edef;padding:0;width:100%}html[data-k-theme=light] .wa-o-name{color:#111b21}.wa-o-name::placeholder{color:#8696a0;font-weight:400}.wa-o-phone{background:transparent;border:0;outline:none;font-size:12px;color:#8696a0;font-variant-numeric:tabular-nums;padding:0;width:100%}html[data-k-theme=light] .wa-o-phone{color:#111b21}.wa-o-phone::placeholder{color:#667781}.wa-o-ft{font-size:11px;color:#8696a0;max-width:200px}</style></head><body>{{BODY}}<script>(function(){
+var send=function(m){try{parent.postMessage(m,'*')}catch(e){}};
+/* Result-widget actions. Only the parent can advertise access or return a result.
+   Confirmation is owned by VoiceOS, outside this document. Never retry a send. */
+var pendingTools=new Map();
+var voiceos=window.voiceos=window.voiceos||{};
+voiceos.canInvokeTools=false;
+voiceos.invokeTool=function(name,args,options){
+  var id=options&&options.requestId;
+  if(!id){var bytes=new Uint32Array(4);crypto.getRandomValues(bytes);id=Array.from(bytes,function(n){return n.toString(16)}).join('_')}
+  var failure=function(status,error){return {type:'voiceos:toolResult',requestId:id,status:status,error:error}};
+  if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(id))return Promise.resolve(failure('failed','Invalid requestId.'));
+  if(!voiceos.canInvokeTools)return Promise.resolve(failure('failed','Tool actions are unavailable in this card.'));
+  var signature;try{signature=JSON.stringify([name,args])}catch(e){return Promise.resolve(failure('failed','Arguments must be JSON.'))}
+  var prior=pendingTools.get(id);
+  if(prior)return prior.signature===signature?prior.promise:Promise.resolve(failure('failed','This requestId already has different arguments.'));
+  if(pendingTools.size>=64)return Promise.resolve(failure('failed','Too many pending actions.'));
+  var resolve;var promise=new Promise(function(done){resolve=done});
+  var timer=setTimeout(function(){pendingTools.delete(id);resolve(failure('unknown','No final response. Check the app before trying again.'))},135000);
+  pendingTools.set(id,{resolve:resolve,promise:promise,timer:timer,signature:signature});
+  send({type:'voiceos:invokeTool',name:name,args:args,requestId:id});
+  return promise;
+};
+var last=0;
+var report=function(){
+  /* Never report a collapsed measurement. A frame that is display:none, zero
+     width, or in a hidden tab measures ~0, and since the host CLAMPS to 60 and
+     we'd then consider that our last known height, one bad sample pins a
+     277px card at 60px forever. Staying silent leaves the declared estimate
+     in place, which is close to right by construction. */
+  if(document.hidden)return;
+  var el=document.documentElement;
+  if(!el.offsetWidth)return;
+  var h=Math.ceil(el.getBoundingClientRect().height);
+  if(h<8)return;
+  if(Math.abs(h-last)>1){last=h;send({type:'voiceos:resize',height:h})}
+};
+/* data-voiceos-key is the alias custom markup uses; data-k-key is what the
+   kit's own vField emits. Same contract either way. */
+var argKey=function(el){
+  if(!el||!el.getAttribute)return null;
+  return el.getAttribute('data-k-key')||el.getAttribute('data-voiceos-key');
+};
+addEventListener('message',function(e){
+  if(e.source!==parent)return;
+  var m=e.data;if(!m)return;
+  if(m.type==='voiceos:toolResult'){
+    var pending=pendingTools.get(m.requestId);
+    if(pending&&['completed','failed','cancelled','unknown'].indexOf(m.status)!==-1){clearTimeout(pending.timer);pendingTools.delete(m.requestId);pending.resolve(m)}
+    return;
+  }
+  if(m.type!=='voiceos:init')return;
+  voiceos.canInvokeTools=!!(m.capabilities&&m.capabilities.invokeTool);
+  if(m.theme&&m.theme.mode)document.documentElement.setAttribute('data-k-theme',m.theme.mode);
+  /* The corner the HOST will actually cut this card at. Same shape as the
+     theme leg: the document ships with a correct default and the surface
+     corrects it, so a card is never briefly drawn at the wrong radius and
+     never depends on the host to send anything. Clamped because the value
+     lands in CSS. */
+  if(typeof m.radius==='number'&&isFinite(m.radius))document.documentElement.style.setProperty('--k-radius',Math.max(0,Math.min(48,m.radius))+'px');
+  var args=m.args||{};
+  var fields=document.querySelectorAll('[data-k-key],[data-voiceos-key]');
+  for(var i=0;i<fields.length;i++){
+    var key=argKey(fields[i]);
+    if(Object.prototype.hasOwnProperty.call(args,key)&&args[key]!=null)fields[i].value=String(args[key]);
+  }
+  report();
+});
+document.addEventListener('input',function(e){
+  var key=argKey(e.target);
+  if(key)send({type:'voiceos:updateInput',key:key,value:e.target.value});
+});
+document.addEventListener('click',function(e){
+  /* Routes BOTH the kit's data-k-link rows and plain <a href="https://…">
+     anchors in custom markup out through the host. The sandbox blocks
+     navigation anyway, so an unrouted anchor is a click that does nothing. */
+  var el=e.target;
+  while(el&&el!==document.body){
+    if(el.getAttribute&&(el.hasAttribute('data-k-link')||(el.tagName==='A'&&el.hasAttribute('href')))){
+      e.preventDefault();
+      var href=el.getAttribute('href')||'';
+      if(/^https:\/\//i.test(href))send({type:'voiceos:openUrl',url:href});
+      return;
+    }
+    el=el.parentNode;
+  }
+});
+if(window.ResizeObserver){new ResizeObserver(report).observe(document.documentElement)}
+addEventListener('load',report);setTimeout(report,0);setTimeout(report,120);
+})()</script></body></html>
