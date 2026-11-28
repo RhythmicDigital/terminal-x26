@@ -13,10 +13,18 @@ for (const line of (await import("node:fs")).readFileSync(".env.local", "utf8").
 const client = new Client({ name: "harness", version: "0" });
 await client.connect(new StdioClientTransport({ command: process.execPath, args: [resolve(dir, "server.mjs")], env: { ...process.env } }));
 const call = (name, args) => client.callTool({ name, arguments: args });
-const first = await call(start, JSON.parse(startArgs));
-const card = JSON.parse(first.content[0].text)._voiceos_glance.blocks[0];
+// Each page load runs the first tool again (retrying flaky empty results), so a refresh shows fresh data.
+async function firstCard() {
+  let card;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const first = await call(start, JSON.parse(startArgs));
+    card = JSON.parse(first.content[0].text)._voiceos_glance.blocks[0];
+    if (!/class="em"/.test(card.html)) break;
+  }
+  return card;
+}
 
-const page = `<!doctype html><meta charset="utf-8"><title>Notch harness</title>
+const pageFor = (card) => `<!doctype html><meta charset="utf-8"><title>Notch harness</title>
 <style>body{margin:0;background:#0b0b0f;display:flex;justify-content:center;padding:30px}iframe{width:388px;border:0;border-radius:26px;background:#000}</style>
 <iframe id="f" sandbox="allow-scripts" style="height:${card.height}px"></iframe>
 <script>
@@ -38,5 +46,5 @@ http.createServer(async (req, res) => {
     catch (e) { res.end(JSON.stringify({ status: "failed", error: String(e.message || e).slice(0, 200) })); }
     return;
   }
-  res.writeHead(200, { "Content-Type": "text/html" }); res.end(page);
+  res.writeHead(200, { "Content-Type": "text/html" }); res.end(pageFor(await firstCard()));
 }).listen(4778, "127.0.0.1", () => console.log("Notch harness: http://localhost:4778"));
