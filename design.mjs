@@ -125,3 +125,28 @@ export async function sampleServer(client, tools, { isAction, resultData, timeou
     returnsImage: Boolean(raw[t.name]?.image) })) };
   return { profile, raw };
 }
+
+// Navigation between cards, found from the same id chaining (no AI): a list row opens its record,
+// a record opens related tools, and a record's photo list becomes a swipeable gallery.
+export function discoverLinks(tools, raw, design) {
+  for (const target of tools) {
+    const req = target.inputSchema?.required || [];
+    if (req.length !== 1 || !/Id$/.test(req[0])) continue;
+    const arg = req[0]; const base = arg.slice(0, -2).toLowerCase();
+    for (const src of tools) {
+      const spec = design[src.name]; const data = raw[src.name]?.data;
+      if (!spec || src.name === target.name || data == null) continue;
+      const plural = !Array.isArray(data) && typeof data === "object" && Array.isArray(data[`${base}s`]) ? `${base}s` : null;
+      if (plural && raw[target.name]?.image && data[plural].some((x) => x?.id != null)) {
+        spec.gallery = { items: plural, tool: target.name, arg, from: "id" };
+        continue;
+      }
+      if (!src.name.toLowerCase().includes(base)) continue;
+      if (Array.isArray(data) && spec.layout === "board" && data.some((r) => r?.id != null) && !spec.rowLink
+        && design[target.name]?.layout === "detail") spec.rowLink = { tool: target.name, arg, from: "id" };
+      else if (!Array.isArray(data) && typeof data === "object" && data.id != null && spec.layout === "detail")
+        (spec.links ||= []).push({ label: design[target.name]?.label || target.name, tool: target.name, arg, from: "id" });
+    }
+  }
+  return design;
+}

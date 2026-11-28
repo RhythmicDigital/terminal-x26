@@ -8,7 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { formSpec, cardFor, resultData, isAction, widgetFor } from "./mapper.mjs";
 import { readBrand, rootSite } from "./brand.mjs";
-import { designCards, sampleServer } from "./design.mjs";
+import { designCards, discoverLinks, sampleServer } from "./design.mjs";
 import { renderCard } from "./render.mjs";
 
 // One AI design pass per server; later compiles of the same server reuse it.
@@ -81,7 +81,7 @@ async function inspect({ url, key, demo }) {
   if (!cached) {
     const brand = await readBrand(rootSite(url));
     let design = {};
-    try { design = await designCards({ app: new URL(url).hostname, ...profile }); } catch { /* fall back to rule-based cards */ }
+    try { design = discoverLinks(tools, raw, await designCards({ app: new URL(url).hostname, ...profile })); } catch { /* fall back to rule-based cards */ }
     cached = { brand, design, ms: Math.round(performance.now() - designStart) };
     designCache.set(url, cached);
   }

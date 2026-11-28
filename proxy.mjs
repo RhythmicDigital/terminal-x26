@@ -37,7 +37,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const block = renderCard(design[upstreamName], data, brand, image) || widgetFor(cardFor(local?.title || request.params.name, data));
   const payload = Array.isArray(data) ? { items: data } : typeof data === "object" && data ? data : { result: data };
   return {
-    content: [{ type: "text", text: JSON.stringify({ ...payload, _voiceos_glance: { blocks: [block] } }) }, ...(img ? [img] : [])],
+    // The image already lives inside the card; sending it twice would push widget results past VoiceOS's 131k cap.
+    content: [{ type: "text", text: JSON.stringify({ ...payload, _voiceos_glance: { blocks: [block] } }) }, ...(img && !block.html.includes(image) ? [img] : [])],
     isError: result.isError || false,
   };
 });

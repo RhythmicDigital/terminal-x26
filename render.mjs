@@ -50,7 +50,58 @@ const css = `<style>
 .st{background:var(--fill-1);border-radius:12px;padding:8px 9px;min-width:0}.sv{font:700 18px -apple-system,system-ui,sans-serif;color:var(--ink-1)}.sl{font:11px -apple-system,system-ui,sans-serif;color:var(--ink-3)}
 .img{width:100%;max-height:250px;object-fit:cover;border-radius:14px;display:block}
 .em{font:13px -apple-system,system-ui,sans-serif;color:var(--ink-3);padding:6px 0}
+.tap{cursor:pointer;border-radius:10px;transition:background .12s}.tap:hover{background:var(--fill-1)}.row.tap{margin:0 -6px;padding:8px 6px}
+.cv{color:var(--ink-4);font:600 16px -apple-system,system-ui,sans-serif;margin-left:2px}
+.st.tap{outline:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}.st.tap .sl::after{content:" ›";color:var(--accent)}
+.lks{display:flex;gap:6px;flex-wrap:wrap}.lk{font:600 12px -apple-system,system-ui,sans-serif;color:var(--accent);background:var(--fill-1);border:1px solid var(--line);border-radius:99px;padding:5px 11px;cursor:pointer}
+.nav{margin-bottom:-2px}.bk{font:600 12px -apple-system,system-ui,sans-serif;color:var(--accent);background:none;border:0;padding:2px 0;cursor:pointer}
+.gal{position:relative}.gb{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font:600 18px -apple-system,system-ui,sans-serif;cursor:pointer}
+.gp{left:8px}.gn{right:8px}.gc{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font:600 11px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:2px 9px;border-radius:99px}
+.c.busy{opacity:.55;pointer-events:none}.msg{font:12px -apple-system,system-ui,sans-serif;color:var(--ink-3)}
 </style>`;
+
+// Runs inside the card. Taps call this integration's own tools through the VoiceOS widget bridge
+// (window.voiceos.invokeTool) and swap the returned card in place, so the user can navigate without speaking.
+// Any failure leaves the static card as it was.
+const RUNTIME = `<script>(function(){try{
+var root=document.querySelector('.c');if(!root)return;
+var stack=[],busy=false,gal=null,cache={};
+function can(){return !!(window.voiceos&&window.voiceos.canInvokeTools&&window.voiceos.invokeTool)}
+function note(t){var n=root.querySelector('.msg');if(!n){n=document.createElement('div');n.className='msg';root.appendChild(n)}n.textContent=t}
+function findHtml(v,d){if(v==null||d>14)return null;
+ if(typeof v==='string'){if(v.indexOf('class="c"')>-1)return v;var s=v.trim();if(s[0]==='{'||s[0]==='['){try{return findHtml(JSON.parse(s),d+1)}catch(e){}}return null}
+ if(typeof v==='object'){for(var k in v){var h=findHtml(v[k],d+1);if(h)return h}}return null}
+function view(res){var html=findHtml(res&&res.result,0);if(!html)return null;var c=new DOMParser().parseFromString(html,'text/html').querySelector('.c');return c?c.innerHTML:null}
+function bar(){return '<div class="nav"><button class="bk" data-back>\u2039 Back</button></div>'}
+function call(name,args){if(busy)return Promise.resolve(null);if(!can()){note('Ask VoiceOS to open this');return Promise.resolve(null)}
+ busy=true;root.classList.add('busy');var done=function(){busy=false;root.classList.remove('busy')};
+ return window.voiceos.invokeTool(name,args).then(function(r){done();
+  if(!r||r.status!=='completed'){note(r&&r.status==='cancelled'?'Cancelled':(r&&r.error)||'Could not load');return null}
+  if(r.resultOmitted){note('Too large to show here');return null}
+  var v=view(r);if(!v)note('Could not read the result');return v},function(){done();note('Could not load');return null})}
+function photoHtml(inner){var t=document.createElement('div');t.innerHTML=inner||'';var img=t.querySelector('img.img'),hd=t.querySelector('.hd');
+ return bar()+(hd?hd.outerHTML:'')+'<div class="gal">'+(img?img.outerHTML:'<div class="em">No image</div>')
+  +(gal.ids.length>1?'<button class="gb gp" data-gnav="-1">\u2039</button><button class="gb gn" data-gnav="1">\u203a</button>':'')
+  +'<div class="gc">'+(gal.i+1)+' / '+gal.ids.length+'</div></div>'}
+function load(i){if(!gal)return;var id=gal.ids[i];gal.i=i;
+ if(cache[id]){root.innerHTML=photoHtml(cache[id]);return}
+ var a={};a[gal.arg]=id;call(gal.tool,a).then(function(v){if(v){cache[id]=v;if(gal&&gal.ids[gal.i]===id)root.innerHTML=photoHtml(v)}})}
+function step(d){if(!gal||busy||gal.ids.length<2)return;load((gal.i+d+gal.ids.length)%gal.ids.length)}
+document.addEventListener('click',function(e){var el=e.target;
+ for(;el&&el!==document.body;el=el.parentNode){if(!el.hasAttribute)continue;
+  if(el.hasAttribute('data-back')){e.preventDefault();var p=stack.pop();if(p){root.innerHTML=p.html;gal=p.gal}return}
+  if(el.hasAttribute('data-gnav')){e.preventDefault();step(+el.getAttribute('data-gnav'));return}
+  if(el.hasAttribute('data-gallery')){e.preventDefault();if(!can()){note('Ask VoiceOS to open this');return}
+   var g=JSON.parse(el.getAttribute('data-gallery'));stack.push({html:root.innerHTML,gal:gal});gal={tool:g.tool,arg:g.arg,ids:g.ids,i:0};
+   root.innerHTML=bar()+'<div class="em">Loading photo\u2026</div>';load(0);return}
+  if(el.hasAttribute('data-tool')){e.preventDefault();var args=JSON.parse(el.getAttribute('data-args')||'{}');
+   call(el.getAttribute('data-tool'),args).then(function(v){if(v){stack.push({html:root.innerHTML,gal:gal});gal=null;root.innerHTML=bar()+v}});return}}});
+var sx=null;document.addEventListener('pointerdown',function(e){if(gal)sx=e.clientX});
+document.addEventListener('pointerup',function(e){if(gal&&sx!=null){var dx=e.clientX-sx;sx=null;if(Math.abs(dx)>40)step(dx<0?1:-1)}});
+var wl=0;document.addEventListener('wheel',function(e){if(!gal||Math.abs(e.deltaX)<=Math.abs(e.deltaY)||Math.abs(e.deltaX)<25)return;var t=Date.now();if(t-wl<450)return;wl=t;step(e.deltaX>0?1:-1)},{passive:true});
+document.addEventListener('keydown',function(e){if(gal&&e.key==='ArrowRight')step(1);if(gal&&e.key==='ArrowLeft')step(-1)});
+}catch(e){}})();<\/script>`;
+const attr = (v) => esc(JSON.stringify(v));
 
 const initials = (s) => (String(s).match(/\b\w/g) || ["•"]).slice(0, 2).join("").toUpperCase();
 const label = (k) => String(k).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
@@ -83,21 +134,32 @@ function body(spec, data, image) {
     const html = shown.map((r) => {
       const t = show(pick(r, b.title)) || show(r);
       const badge = show(pick(r, b.badge)); const time = relTime(pick(r, b.time));
-      return `<div class="row"><div class="av">${esc(initials(t))}</div><div class="tx"><div class="t">${esc(clip(t, 48))}</div>`
+      const link = spec.rowLink && r && r[spec.rowLink.from] != null
+        ? ` data-tool="${esc(spec.rowLink.tool)}" data-args="${attr({ [spec.rowLink.arg]: r[spec.rowLink.from] })}"` : "";
+      return `<div class="row${link ? " tap" : ""}"${link}><div class="av">${esc(initials(t))}</div><div class="tx"><div class="t">${esc(clip(t, 48))}</div>`
         + `${b.subtitle ? `<div class="s">${esc(clip(show(pick(r, b.subtitle)), 56))}</div>` : ""}</div>`
-        + `<div class="rt">${badge ? `<span class="bd ${tone(badge)}">${esc(clip(badge, 18))}</span>` : ""}${time ? `<span class="tm">${esc(time)}</span>` : ""}</div></div>`;
+        + `<div class="rt">${badge ? `<span class="bd ${tone(badge)}">${esc(clip(badge, 18))}</span>` : ""}${time ? `<span class="tm">${esc(time)}</span>` : ""}</div>${link ? `<span class="cv">›</span>` : ""}</div>`;
     }).join("");
     return { html: `<div>${html}</div>`, h: shown.length * 47, count: rows.length };
   }
   if (spec.layout === "detail") {
     const t = show(pick(data, b.title)); const sub = show(pick(data, b.subtitle));
     const chips = [show(pick(data, b.badge)), relTime(pick(data, b.time))].filter(Boolean);
-    const stats = (b.stats || []).map((k) => [k, pick(data, k)]).filter(([, v]) => v != null).slice(0, 4)
-      .map(([k, v]) => `<div class="st"><div class="sv">${esc(clip(Array.isArray(v) ? v.length : show(v), 10))}</div><div class="sl">${esc(clip(label(k), 16))}</div></div>`).join("");
-    const n = Math.min(4, (b.stats || []).filter((k) => pick(data, k) != null).length);
+    const g = spec.gallery;
+    const galIds = g && Array.isArray(pick(data, g.items)) ? pick(data, g.items).map((x) => x && x[g.from]).filter((x) => x != null).slice(0, 50) : [];
+    const galAttr = galIds.length ? ` data-gallery="${attr({ tool: g.tool, arg: g.arg, ids: galIds })}"` : "";
+    const statKeys = (b.stats || []).filter((k) => pick(data, k) != null).slice(0, 4);
+    if (galAttr && !statKeys.includes(g.items)) statKeys.splice(Math.min(statKeys.length, 3), statKeys.length >= 4 ? 1 : 0, g.items);
+    const stats = statKeys.map((k) => [k, pick(data, k)])
+      .map(([k, v]) => { const tap = galAttr && k === g.items;
+        return `<div class="st${tap ? " tap" : ""}"${tap ? galAttr : ""}><div class="sv">${esc(clip(Array.isArray(v) ? v.length : show(v), 10))}</div><div class="sl">${esc(clip(label(k), 16))}</div></div>`; }).join("");
+    const n = statKeys.length;
+    const links = (spec.links || []).filter((l) => pick(data, l.from) != null).slice(0, 3)
+      .map((l) => `<button class="lk" data-tool="${esc(l.tool)}" data-args="${attr({ [l.arg]: pick(data, l.from) })}">${esc(clip(l.label, 24))} ›</button>`).join("");
     return { html: `<div class="hero">${esc(clip(t || spec.label, 44))}</div>${sub ? `<div class="s">${esc(clip(sub, 60))}</div>` : ""}`
       + `${chips.length ? `<div class="chips">${chips.map((c) => `<span class="bd ${tone(c)}">${esc(clip(c, 24))}</span>`).join("")}</div>` : ""}`
-      + `${stats ? `<div class="sts" style="grid-template-columns:repeat(${n},1fr)">${stats}</div>` : ""}`, h: 34 + (sub ? 18 : 0) + (chips.length ? 26 : 0) + (stats ? 62 : 0) };
+      + `${stats ? `<div class="sts" style="grid-template-columns:repeat(${n},1fr)">${stats}</div>` : ""}`
+      + `${links ? `<div class="lks">${links}</div>` : ""}`, h: 34 + (sub ? 18 : 0) + (chips.length ? 26 : 0) + (stats ? 62 : 0) + (links ? 38 : 0) };
   }
   if (spec.layout === "alert") {
     const list = pick(data, b.items);
@@ -121,7 +183,7 @@ export function renderCard(spec, data, brand, image = null) {
   if (!spec || !LAYOUTS.includes(spec.layout)) return null;
   const main = body(spec, data, image);
   const head = header(spec, brand, spec.layout === "board" ? main.count : null);
-  let html = shell.replace("{{BODY}}", `${css}<div class="k-cwrap"><div class="c">${head.html}${main.html}</div></div><div class="k-rim" aria-hidden="true"></div>`);
+  let html = shell.replace("{{BODY}}", `${css}<div class="k-cwrap"><div class="c">${head.html}${main.html}</div></div><div class="k-rim" aria-hidden="true"></div>${RUNTIME}`);
   if (brand?.accent) html = html.replace(/--accent:#[0-9a-fA-F]{6};--accent-light:#[0-9a-fA-F]{6}/, `--accent:${brand.accent};--accent-light:${brand.accent}`);
   if (html.length > MAX_CHARS) return image ? renderCard(spec, data, brand, null) : null;
   return { type: "widget", html, height: Math.min(MAX_HEIGHT, Math.max(80, 24 + head.h + main.h)), label: spec.label };

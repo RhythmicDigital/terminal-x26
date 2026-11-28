@@ -8,7 +8,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formSpec, confirmationView, cardFor, resultData, isAction } from "./mapper.mjs";
 import { readBrand, rootSite } from "./brand.mjs";
-import { designCards, shape } from "./design.mjs";
+import { designCards, discoverLinks, sampleServer } from "./design.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -37,38 +37,7 @@ console.log(`(a) tools/list OK: ${tools.length} tools`);
 
 const report = [];
 const manifestTools = [];
-const samples = {};
-const timed = (p) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 6000))]);
-// Ids found in sampled results let tools like get_job(jobId) be sampled too, for their result shape.
-const knownIds = {};
-const noteIds = (data) => {
-  const rows = Array.isArray(data) ? data : data && typeof data === "object" ? [data] : [];
-  const row = rows.find((r) => r && typeof r === "object");
-  if (row?.id != null) knownIds.id = row.id;
-  for (const [k, v] of Object.entries(row || {})) if (Array.isArray(v) && v[0]?.id != null) knownIds[k] = v[0].id;
-};
-const argsFor = (tool) => {
-  const req = tool.inputSchema?.required || [];
-  const args = {};
-  for (const key of req) {
-    const base = key.replace(/Id$/, "");
-    const hit = knownIds[`${base}s`] ?? (knownIds.id != null && !Object.keys(knownIds).some((k) => k === `${base}s`) ? knownIds.id : undefined);
-    if (hit == null) return null;
-    args[key] = hit;
-  }
-  return args;
-};
-for (const tool of [...tools].sort((a, b) => (a.inputSchema?.required || []).length - (b.inputSchema?.required || []).length)) {
-  if (isAction(tool)) continue;
-  const args = argsFor(tool);
-  if (!args) continue;
-  try {
-    const result = await timed(client.callTool({ name: tool.name, arguments: args }));
-    const data = resultData(result);
-    samples[tool.name] = { shape: shape(data), image: (result.content || []).some((c) => c.type === "image") };
-    noteIds(data);
-  } catch { /* shape stays unknown; the design pass still sees the tool's description */ }
-}
+const { profile: sampled, raw } = await sampleServer(client, tools, { isAction, resultData });
 for (const tool of tools) {
   const fields = formSpec(tool.inputSchema);
   const action = isAction(tool);
@@ -88,21 +57,16 @@ for (const tool of tools) {
     title: tool.title || undefined,
     description,
     inputSchema: tool.inputSchema?.type === "object" ? tool.inputSchema : { type: "object", properties: {} },
-    ...(action ? { confirmation: confirmationView(tool, fields) } : {}),
+    ...(action ? { confirmation: confirmationView(tool, fields) } : { uiCallable: true }),
   });
 }
-const profile = {
-  app: upstream.url ? new URL(upstream.url).hostname : upstream.command,
-  tools: tools.filter((t) => !isAction(t)).map((t) => ({ name: t.name, purpose: (t.description || "").slice(0, 200),
-    result: t.outputSchema?.properties ? shape(t.outputSchema.properties) : samples[t.name]?.shape ?? null,
-    returnsImage: samples[t.name]?.image || false })),
-};
+const profile = { app: upstream.url ? new URL(upstream.url).hostname : upstream.command, ...sampled };
 await client.close();
 const brand = upstream.url || siteArg ? await readBrand(siteArg || rootSite(upstream.url)) : { accent: "#5B7CFA", logoDataUri: null };
 let design = {};
 const designStart = performance.now();
 if (!noDesign && profile.tools.length) {
-  try { design = await designCards(profile); } catch (error) { console.log(`design pass skipped (${String(error.message).slice(0, 80)}); using rule-based cards`); }
+  try { design = discoverLinks(tools, raw, await designCards(profile)); } catch (error) { console.log(`design pass skipped (${String(error.message).slice(0, 80)}); using rule-based cards`); }
 }
 const designMs = Math.round(performance.now() - designStart);
 for (const r of report) r.card = design[r.tool]?.layout ? `${design[r.tool].layout}: ${design[r.tool].label}` : r.card;
