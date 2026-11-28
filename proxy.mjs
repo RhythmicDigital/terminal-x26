@@ -22,6 +22,25 @@ await client.connect(upstream.url
       upstream.tokenEnv && process.env[upstream.tokenEnv] ? { Authorization: `Bearer ${process.env[upstream.tokenEnv]}` } : {} } })
   : new StdioClientTransport({ command: upstream.command, args: upstream.args, stderr: "ignore" }));
 
+// VoiceOS caps results returned to a card at 131k characters. Long lists and signed URLs (useless inside
+// the sandboxed card) are trimmed from the model-facing payload; the card is rendered from the full data first.
+function compact(value, depth = 0) {
+  if (depth > 8) return value;
+  if (Array.isArray(value)) {
+    const kept = value.slice(0, 25).map((v) => compact(v, depth + 1));
+    return value.length > 25 ? [...kept, { _more: value.length - 25 }] : kept;
+  }
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (typeof v === "string" && v.length > 200 && /^https?:\/\//.test(v)) continue;
+      out[k] = typeof v === "string" && v.length > 2000 ? `${v.slice(0, 2000)}…` : compact(v, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
 const server = new Server({ name: manifest.name, version: manifest.version }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: manifest.tools.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema })),
@@ -35,7 +54,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const img = (result.content || []).find((c) => c.type === "image" && c.data);
   const image = img ? `data:${img.mimeType || "image/jpeg"};base64,${img.data}` : null;
   const block = renderCard(design[upstreamName], data, brand, image) || widgetFor(cardFor(local?.title || request.params.name, data));
-  const payload = Array.isArray(data) ? { items: data } : typeof data === "object" && data ? data : { result: data };
+  const payload = compact(Array.isArray(data) ? { items: data } : typeof data === "object" && data ? data : { result: data });
   return {
     // The image already lives inside the card; sending it twice would push widget results past VoiceOS's 131k cap.
     content: [{ type: "text", text: JSON.stringify({ ...payload, _voiceos_glance: { blocks: [block] } }) }, ...(img && !block.html.includes(image) ? [img] : [])],

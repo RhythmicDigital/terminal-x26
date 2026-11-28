@@ -51,3 +51,19 @@ The card is generated from the tool's input schema and uses the VoiceOS widget k
 Pass `--no-design` to skip the AI step; cards fall back to the rule-based mapper. `node preview-design.mjs out/<name>` renders the designed cards with fictional data.
 
 Timing: protocol compile stays under a second; the design pass takes about 30 s, once per server.
+
+## Interactive cards (tap, navigate, swipe)
+
+Cards work like a small app in the notch, with no extra voice turns:
+- tap a job row to open its details
+- tap **Photos** to open a gallery and swipe, or use ‹ › and the arrow keys
+- open related tools such as the drying log
+- **‹ Back** returns to the previous card
+
+How it works:
+- **Links:** found at compile time from id chaining (`discoverLinks` in `design.mjs`). Tools are marked `uiCallable`.
+- **Navigation:** the card calls its own tools through `window.voiceos.invokeTool`, then swaps the returned card in place.
+- **Result size:** large results are trimmed in the proxy to stay under VoiceOS's 131k widget-result limit.
+- **Fallback:** if a host doesn't allow tool calls from cards, the static card stays as it was.
+
+Test locally without VoiceOS: `node bridge-harness.mjs out/<name>`, then open http://localhost:4778.
