@@ -40,7 +40,7 @@ export async function readBrand(site) {
     brand.site = page.url;
     brand.accent = pickAccent(page.body) || brand.accent;
     brand.siteName = (page.body.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']{1,40})/i)?.[1]
-      || page.body.match(/<title>([^<|–-]{1,40})/i)?.[1] || "").trim() || null;
+      || page.body.match(/<title>([^<|–:-]{1,40})/i)?.[1] || "").trim() || null;
     const icon = page.body.match(/<link[^>]+rel=["']apple-touch-icon["'][^>]+href=["']([^"']+)/i)?.[1]
       || page.body.match(/<link[^>]+rel=["']icon["'][^>]+href=["']([^"']+\.png[^"']*)/i)?.[1];
     if (icon) {

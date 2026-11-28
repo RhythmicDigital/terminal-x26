@@ -14,6 +14,7 @@ const pick = (obj, path) => (path ? String(path).split(".").reduce((o, k) => (o 
 // Objects in a field (e.g. typeOfLoss: { name: "Water" }) show their most readable string.
 export function show(value) {
   if (value == null || value === "") return "";
+  if (typeof value === "number" && !Number.isInteger(value)) return value > 0 && value < 1 ? `${Math.round(value * 100)}%` : String(+value.toFixed(2));
   if (typeof value !== "object") return String(value);
   if (Array.isArray(value)) return `${value.length}`;
   for (const k of ["name", "label", "title", "type", "value", "status"]) if (typeof value[k] === "string") return value[k];
