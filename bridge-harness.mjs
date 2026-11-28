@@ -32,6 +32,7 @@ const f=document.getElementById('f'); f.srcdoc=${JSON.stringify(card.html).repla
 f.onload=()=>f.contentWindow.postMessage({type:'voiceos:init',capabilities:{invokeTool:true},theme:{mode:'dark'},args:{}},'*');
 addEventListener('message',async(e)=>{const m=e.data||{};
  if(m.type==='voiceos:resize')f.style.height=Math.min(420,m.height)+'px';
+ if(m.type==='voiceos:openUrl'&&String(m.url).startsWith('https://'))window.open(m.url,'_blank','noopener');
  if(m.type!=='voiceos:invokeTool')return;
  const r=await fetch('/call',{method:'POST',body:JSON.stringify({name:m.name,args:m.args})}).then(x=>x.json());
  const size=JSON.stringify(r.result||'').length; window.__last={name:m.name,size,status:r.status};
