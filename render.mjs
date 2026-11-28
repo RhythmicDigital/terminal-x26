@@ -176,7 +176,7 @@ function body(spec, data, image) {
     const t = show(pick(data, b.title)); const sub = show(pick(data, b.subtitle));
     const chips = [show(pick(data, b.badge)), relTime(pick(data, b.time))].filter(Boolean);
     const g = spec.gallery;
-    const galIds = g && Array.isArray(pick(data, g.items)) ? pick(data, g.items).map((x) => x && x[g.from]).filter((x) => x != null).slice(0, 50) : [];
+    const galIds = g && Array.isArray(pick(data, g.items)) ? pick(data, g.items).map((x) => x && x[g.from]).filter((x) => x != null).slice(0, 500) : [];
     const galAttr = galIds.length ? ` data-gallery="${attr({ tool: g.tool, arg: g.arg, ids: galIds })}"` : "";
     const statKeys = (b.stats || []).filter((k) => pick(data, k) != null).slice(0, 4);
     if (galAttr && !statKeys.includes(g.items)) statKeys.splice(Math.min(statKeys.length, 3), statKeys.length >= 4 ? 1 : 0, g.items);
