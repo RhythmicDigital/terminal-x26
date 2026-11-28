@@ -19,3 +19,11 @@ Install the generated folder in VoiceOS as a custom integration (stdio: `/bin/zs
 VoiceOS replaces `run.sh` with its standard launcher, which starts `server.ts`; the compiler emits that entry point.
 
 See [PITCH.md](PITCH.md) for the demo plan.
+
+## Compiler UI
+
+```bash
+node studio.mjs   # then open http://localhost:4777
+```
+
+Paste an MCP server URL, add its key if needed, and click Compile. Demo mode replaces customer data with fictional values, so the screen is safe to record.

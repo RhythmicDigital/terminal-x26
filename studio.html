@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>MCP → VoiceOS Compiler</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,#1d2a4a 0,#0b0b0d 55%);color:#ececf1;font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 32px 60px}
+.brand{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#8ea2ff;font-weight:600}
+h1{font-size:34px;margin:6px 0 4px;letter-spacing:-.02em}.lead{color:#a1a1aa;margin:0 0 26px}
+.box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:18px}
+.row{display:flex;gap:10px;align-items:center}
+input{flex:1;background:#121216;border:1px solid #2a2a31;border-radius:12px;color:#fff;padding:13px 14px;font:15px inherit;outline:none}
+input:focus{border-color:#5b7cff}.key{max-width:260px}
+button{background:#5b7cff;color:#fff;border:0;border-radius:12px;padding:13px 22px;font:600 15px inherit;cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.5;cursor:default}button.ghost{background:rgba(255,255,255,.08)}
+.opts{display:flex;gap:18px;margin-top:10px;color:#a1a1aa;font-size:13px}.opts label{display:flex;gap:6px;align-items:center}
+.steps{display:flex;gap:10px;margin:22px 0 0}.step{flex:1;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);color:#71717a;font-size:13px;transition:.25s}
+.step b{display:block;color:inherit;font-size:14px}.step.on{color:#e4e4e7;border-color:#5b7cff55;background:#5b7cff14}.step.done{color:#a7f3d0;border-color:#34d39944}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}.stat{padding:16px}.stat .v{font-size:30px;font-weight:650;letter-spacing:-.02em}.stat .l{color:#a1a1aa;font-size:12.5px}
+.v.good{color:#6ee7b7}
+h2{font-size:15px;color:#a1a1aa;font-weight:600;margin:26px 0 12px;text-transform:uppercase;letter-spacing:.08em}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.tool{padding:16px}.tname{font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace}.tdesc{color:#a1a1aa;font-size:13px;margin:4px 0 10px;min-height:38px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.chip{font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:#d4d4d8}
+.chip.k{background:#5b7cff22;color:#a5b4fc}.chip.req::after{content:" *";color:#fca5a5}
+.notch{width:100%;border:0;border-radius:24px;background:rgba(28,28,32,.95);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(255,255,255,.06),0 18px 40px rgba(0,0,0,.45)}
+.surface{font-size:11.5px;color:#71717a;margin-bottom:6px}
+.gen{display:flex;gap:14px;align-items:center;margin-top:26px}.out{font:12.5px ui-monospace,Menlo,monospace;color:#a7f3d0;white-space:pre-wrap}
+.err{color:#fca5a5;margin-top:12px}.hidden{display:none}
+.vs{margin-top:10px;color:#a1a1aa;font-size:13px}
+</style></head><body><div class="wrap">
+<div class="brand">Terminal X26 · VoiceOS</div>
+<h1>MCP → VoiceOS Compiler</h1>
+<p class="lead">Paste any MCP server. We read its real tools and compile a VoiceOS integration with native cards — no agent, no guessing.</p>
+
+<div class="box">
+  <div class="row">
+    <input id="url" value="https://capture.brighthammerapp.com/api/mcp" spellcheck="false">
+    <input id="key" class="key" type="password" placeholder="API key (optional)">
+    <button id="go">Compile</button>
+  </div>
+  <div class="opts"><label><input id="demo" type="checkbox" checked style="flex:none"> Demo mode — replace personal data with sample data</label></div>
+  <div class="steps">
+    <div class="step" id="s1"><b>1 · Connect</b>MCP handshake + auth</div>
+    <div class="step" id="s2"><b>2 · Read tools</b>tools/list, real schemas</div>
+    <div class="step" id="s3"><b>3 · Compile cards</b>schema → native UI</div>
+    <div class="step" id="s4"><b>4 · Emit integration</b>manifest + proxy</div>
+  </div>
+  <div class="err hidden" id="err"></div>
+</div>
+
+<div id="results" class="hidden">
+  <div class="stats">
+    <div class="box stat"><div class="v good" id="time">–</div><div class="l">total compile time</div></div>
+    <div class="box stat"><div class="v" id="count">–</div><div class="l">real tools found</div></div>
+    <div class="box stat"><div class="v" id="cards">–</div><div class="l">cards generated</div></div>
+    <div class="box stat"><div class="v">0</div><div class="l">LLM calls</div></div>
+  </div>
+  <div class="vs">VoiceOS Studio (agent) on the same server: 10+ minutes, 3 guessed tools, 2 wrong.</div>
+  <h2>Tools &amp; generated cards</h2>
+  <div class="tools" id="tools"></div>
+  <div class="gen"><button id="gen">Generate VoiceOS integration</button><span class="out" id="genout"></span></div>
+</div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function step(n, state) { for (let i = 1; i <= 4; i++) { const s = $("s" + i); s.classList.toggle("on", i === n && state === "on"); if (i < n || (i === n && state === "done")) { s.classList.add("done"); s.classList.remove("on"); } } }
+function resetSteps() { for (let i = 1; i <= 4; i++) $("s" + i).className = "step"; }
+async function post(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Studio": "1" }, body: JSON.stringify(body) });
+  const data = await res.json(); if (!res.ok) throw new Error(data.error || "Request failed"); return data;
+}
+$("go").onclick = async () => {
+  $("go").disabled = true; $("err").classList.add("hidden"); $("results").classList.add("hidden"); $("genout").textContent = ""; resetSteps();
+  step(1, "on");
+  try {
+    const data = await post("/api/inspect", { url: $("url").value.trim(), key: $("key").value.trim(), demo: $("demo").checked });
+    step(1, "done"); step(2, "on"); await sleep(250); step(2, "done"); step(3, "on"); await sleep(250); step(3, "done");
+    $("time").textContent = (data.totalMs / 1000).toFixed(2) + " s";
+    $("count").textContent = data.tools.length;
+    $("cards").textContent = data.tools.filter((t) => t.html).length;
+    const box = $("tools"); box.replaceChildren();
+    for (const t of data.tools) {
+      const c = el("div", "box tool");
+      c.append(el("div", "tname", t.name), el("div", "tdesc", t.description || ""));
+      const chips = el("div", "chips");
+      chips.append(el("span", "chip k", t.action ? "action" : "read"));
+      for (const f of t.fields) chips.append(el("span", "chip" + (f.required ? " req" : ""), `${f.key}: ${f.kind}`));
+      c.append(chips);
+      if (t.html) {
+        c.append(el("div", "surface", t.surface === "result" ? `Result card · ${t.card}` : t.surface === "confirmation" ? "Confirmation card" : "Input card"));
+        const f = el("iframe", "notch"); f.setAttribute("sandbox", ""); f.srcdoc = t.html; f.style.height = t.height + "px"; c.append(f);
+      }
+      box.append(c);
+    }
+    $("results").classList.remove("hidden");
+  } catch (e) { $("err").textContent = e.message; $("err").classList.remove("hidden"); resetSteps(); }
+  $("go").disabled = false;
+};
+$("gen").onclick = async () => {
+  $("gen").disabled = true; step(4, "on"); $("genout").textContent = "Writing integration…";
+  try {
+    const url = $("url").value.trim(); const slug = new URL(url).hostname.split(".").slice(-2, -1)[0] || "integration";
+    const r = await post("/api/generate", { url, key: $("key").value.trim(), slug });
+    step(4, r.ok ? "done" : "on");
+    $("genout").textContent = r.ok ? `✓ ${(r.ms / 1000).toFixed(2)} s → out/${r.folder.split("/out/")[1]}/  (${r.files.join(", ")})` : "Failed:\n" + r.log;
+  } catch (e) { $("genout").textContent = e.message; }
+  $("gen").disabled = false;
+};
+if (location.hash === "#auto") $("go").click();
+</script></body></html>
