@@ -12,7 +12,10 @@ node compile.mjs out/everything-demo -- node node_modules/@modelcontextprotocol/
 # Remote server with a bearer token read from .env.local (never committed):
 node compile.mjs out/myapp --url https://example.com/api/mcp MYAPP_API_KEY
 node e2e.mjs out/everything-demo   # manifest rule check + calls through the proxy
+node preview.mjs                   # writes preview.html with fictional data
 ```
 
 Install the generated folder in VoiceOS as a custom integration (stdio: `/bin/zsh run.sh`, cwd = the folder).
 VoiceOS replaces `run.sh` with its standard launcher, which starts `server.ts`; the compiler emits that entry point.
+
+See [PITCH.md](PITCH.md) for the demo plan.

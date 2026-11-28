@@ -4,7 +4,7 @@ const clip = (value, max) => {
   const text = String(value ?? "").replace(/\s+/g, " ").trim();
   return text.length > max ? text.slice(0, max - 1) + "…" : text;
 };
-const title = (name) => name.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+const title = (name) => name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
 export function isAction(tool) {
   return ACTION_WORDS.test(tool.name) || tool.annotations?.destructiveHint === true;
@@ -105,7 +105,6 @@ export function widgetFor(card) {
   if (body.type === "list") inner = body.rows.map((r) => `<div class="r"><div class="t">${esc(r.title)}</div>${r.subtitle ? `<div class="s">${esc(r.subtitle)}</div>` : ""}</div>`).join("");
   else if (body.type === "keyValue") inner = body.pairs.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
   else if (body.type === "stats") inner = `<div class="st">${body.items.map((i) => `<div><div class="v">${esc(i.value)}</div><div class="s">${esc(i.label)}</div></div>`).join("")}</div>`;
-  const rows = body.rows?.length || body.pairs?.length || 1;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}body{font:13px/1.4 -apple-system,system-ui,sans-serif;color:rgba(255,255,255,.95);background:transparent;padding:13px 15px}
 .h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:8px}
@@ -113,5 +112,7 @@ export function widgetFor(card) {
 .s{font-size:11.5px;color:rgba(255,255,255,.5)}.kv{display:flex;justify-content:space-between;padding:3px 0;font-size:12.5px}
 .kv span{color:rgba(255,255,255,.5)}.st{display:flex;gap:18px}.v{font-size:24px;font-weight:600}
 </style></head><body><div class="h">${esc(header.title)}</div>${inner}</body></html>`;
-  return { type: "widget", html, height: Math.min(420, Math.max(90, 44 + rows * 44)), label: header.title };
+  const height = body.type === "list" ? 44 + body.rows.length * (body.rows.some((r) => r.subtitle) ? 52 : 34)
+    : body.type === "keyValue" ? 50 + body.pairs.length * 25 : 104;
+  return { type: "widget", html, height: Math.min(420, Math.max(90, height)), label: header.title };
 }
